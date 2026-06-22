@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>333 Timer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f2;
+      --panel: #ffffff;
+      --text: #1e2420;
+      --muted: #68716b;
+      --line: #d8ddd7;
+      --primary: #256f58;
+      --primary-dark: #1d5847;
+      --danger: #b53d35;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: background 300ms ease;
+    }
+
+    body.timer-done {
+      background: #c5ffae;
+    }
+
+    main {
+      width: min(100%, 420px);
+      display: grid;
+      gap: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 750;
+      letter-spacing: 0;
+    }
+
+    .timer {
+      width: min(78vw, 300px);
+      aspect-ratio: 1;
+      margin: 0 auto;
+      display: grid;
+      place-items: center;
+      position: relative;
+      border-radius: 50%;
+      background: var(--panel);
+      box-shadow: 0 18px 45px rgb(30 36 32 / 12%);
+    }
+
+    .progress {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .progress-track,
+    .progress-value {
+      fill: none;
+      stroke-width: 8;
+    }
+
+    .progress-track {
+      stroke: var(--line);
+    }
+
+    .progress-value {
+      stroke: var(--primary);
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      transition: stroke-dashoffset 220ms linear;
+    }
+
+    .time {
+      display: grid;
+      gap: 6px;
+      position: relative;
+      z-index: 1;
+    }
+
+    #secondsLeft {
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(58px, 18vw, 92px);
+      line-height: 0.95;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .unit {
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .controls,
+    .setting {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    input {
+      width: 112px;
+      height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0 12px;
+      color: var(--text);
+      background: var(--panel);
+      font: inherit;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    button {
+      min-width: 104px;
+      height: 44px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 18px;
+      color: #ffffff;
+      background: var(--primary);
+      font: inherit;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform 140ms ease, background 140ms ease;
+    }
+
+    button:hover {
+      background: var(--primary-dark);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    #resetButton {
+      color: var(--danger);
+      background: transparent;
+      border: 1px solid #d9b1ad;
+    }
+
+    #resetButton:hover {
+      background: #fff4f2;
+    }
+
+    #status {
+      min-height: 24px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    @media (max-width: 360px) {
+      body {
+        padding: 18px;
+      }
+
+      button {
+        width: 100%;
+      }
+
+      .controls {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>333 Timer</h1>
+
+    <section class="timer" aria-live="polite" aria-label="Remaining time">
+      <svg class="progress" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="progress-track" cx="60" cy="60" r="52"></circle>
+        <circle id="progressValue" class="progress-value" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="time">
+        <span id="secondsLeft">333</span>
+        <span class="unit">seconds</span>
+      </div>
+    </section>
+
+    <div class="setting">
+      <label for="secondsInput">Seconds</label>
+      <input id="secondsInput" type="number" min="1" step="1" value="333" inputmode="numeric">
+    </div>
+
+    <div class="controls">
+      <button id="startPauseButton" type="button">Start</button>
+      <button id="resetButton" type="button">Reset</button>
+    </div>
+
+    <p id="status">Ready</p>
+  </main>
+
+  <script>
+    const DEFAULT_SECONDS = 333;
+    const PROGRESS_RADIUS = 52;
+    const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
+
+    const secondsLeft = document.querySelector("#secondsLeft");
+    const secondsInput = document.querySelector("#secondsInput");
+    const startPauseButton = document.querySelector("#startPauseButton");
+    const resetButton = document.querySelector("#resetButton");
+    const progressValue = document.querySelector("#progressValue");
+    const statusText = document.querySelector("#status");
+
+    let duration = DEFAULT_SECONDS;
+    let remaining = DEFAULT_SECONDS;
+    let endAt = 0;
+    let timerId = null;
+
+    progressValue.style.strokeDasharray = PROGRESS_CIRCUMFERENCE;
+
+    function readDuration() {
+      const value = Math.floor(Number(secondsInput.value));
+      return Number.isFinite(value) && value > 0 ? value : DEFAULT_SECONDS;
+    }
+
+    function setRemaining(nextRemaining) {
+      remaining = Math.max(0, nextRemaining);
+      secondsLeft.textContent = remaining;
+
+      const progress = duration > 0 ? (duration - remaining) / duration : 0;
+      progressValue.style.strokeDashoffset = PROGRESS_CIRCUMFERENCE * (1 - progress);
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+      startPauseButton.textContent = "Start";
+    }
+
+    function finishTimer() {
+      stopTimer();
+      setRemaining(0);
+      document.body.classList.add("timer-done");
+      statusText.textContent = "Done";
+    }
+
+    function tick() {
+      const nextRemaining = Math.ceil((endAt - Date.now()) / 1000);
+
+      if (nextRemaining <= 0) {
+        finishTimer();
+        return;
+      }
+
+      setRemaining(nextRemaining);
+    }
+
+    function startTimer() {
+      if (remaining <= 0) {
+        duration = readDuration();
+        setRemaining(duration);
+      }
+
+      endAt = Date.now() + remaining * 1000;
+      timerId = setInterval(tick, 250);
+      document.body.classList.remove("timer-done");
+      startPauseButton.textContent = "Pause";
+      statusText.textContent = "Running";
+      tick();
+    }
+
+    function pauseTimer() {
+      stopTimer();
+      statusText.textContent = "Paused";
+      setRemaining(Math.ceil((endAt - Date.now()) / 1000));
+    }
+
+    function resetTimer() {
+      stopTimer();
+      duration = readDuration();
+      setRemaining(duration);
+      document.body.classList.remove("timer-done");
+      statusText.textContent = "Ready";
+    }
+
+    startPauseButton.addEventListener("click", () => {
+      if (timerId) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    });
+
+    resetButton.addEventListener("click", resetTimer);
+
+    secondsInput.addEventListener("change", () => {
+      secondsInput.value = readDuration();
+
+      if (!timerId) {
+        resetTimer();
+      }
+    });
+
+    setRemaining(DEFAULT_SECONDS);
+  </script>
+</body>
+</html>
